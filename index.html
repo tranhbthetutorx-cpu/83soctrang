@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>TutorMap V500</title>
+
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+
+<style>
+body {margin:0;font-family:sans-serif;background:#0f172a;color:#fff;}
+
+#map {height:100vh;}
+
+.search-box{
+  position:absolute;
+  top:20px;
+  left:50%;
+  transform:translateX(-50%);
+  width:400px;
+  z-index:999;
+}
+
+input{
+  width:100%;
+  padding:14px;
+  border-radius:12px;
+  border:none;
+  outline:none;
+  font-size:16px;
+}
+
+.suggest{
+  background:#1e293b;
+  border-radius:10px;
+  margin-top:5px;
+  max-height:250px;
+  overflow:auto;
+}
+
+.item{
+  padding:10px;
+  cursor:pointer;
+}
+.item:hover{background:#334155;}
+</style>
+</head>
+
+<body>
+
+<div class="search-box">
+  <input id="search" placeholder="Nhập địa chỉ..." />
+  <div id="suggest" class="suggest"></div>
+</div>
+
+<div id="map"></div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+<script>
+/**************** DATA (sẽ thay bằng file Word) ****************/
+let DATA = [
+  {name:"123 Nguyễn Huệ, Quận 1", lat:10.776, lng:106.700},
+  {name:"45 Lê Lợi, Quận 1", lat:10.773, lng:106.698},
+  {name:"99 Cộng Hòa, Tân Bình", lat:10.801, lng:106.653}
+];
+
+/**************** MAP ****************/
+const map = L.map('map').setView([10.76,106.66], 13);
+
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{
+  maxZoom:19
+}).addTo(map);
+
+let markers = [];
+
+/**************** NORMALIZE ****************/
+function normalize(str){
+  return str.toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g,"")
+    .replace(/đ/g,"d");
+}
+
+/**************** FUZZY SEARCH ****************/
+function score(a,b){
+  let A = normalize(a);
+  let B = normalize(b);
+
+  let match = 0;
+  A.split(" ").forEach(w=>{
+    if(B.includes(w)) match++;
+  });
+
+  return match / A.split(" ").length;
+}
+
+/**************** SEARCH ****************/
+const input = document.getElementById("search");
+const suggest = document.getElementById("suggest");
+
+input.addEventListener("input",()=>{
+  let val = input.value;
+  suggest.innerHTML="";
+
+  if(!val) return;
+
+  let results = DATA.map(d=>({
+    ...d,
+    s: score(val,d.name)
+  }))
+  .filter(d=>d.s>0.3)
+  .sort((a,b)=>b.s-a.s)
+  .slice(0,8);
+
+  results.forEach(r=>{
+    let div = document.createElement("div");
+    div.className="item";
+    div.innerText=r.name;
+
+    div.onclick=()=>selectLocation(r);
+
+    suggest.appendChild(div);
+  });
+});
+
+/**************** SELECT ****************/
+function selectLocation(loc){
+  suggest.innerHTML="";
+
+  map.setView([loc.lat,loc.lng],17);
+
+  let m = L.marker([loc.lat,loc.lng]).addTo(map)
+    .bindPopup(loc.name).openPopup();
+
+  markers.push(m);
+}
+
+/**************** CLICK MAP ****************/
+map.on("click",e=>{
+  let {lat,lng} = e.latlng;
+
+  let m = L.marker([lat,lng]).addTo(map)
+    .bindPopup("Custom point").openPopup();
+
+  markers.push(m);
+});
+</script>
+
+</body>
+</html>
